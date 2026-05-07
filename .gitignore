@@ -1,0 +1,41 @@
+# ---- Dependencies ----
+node_modules/
+
+# ---- Environment ----
+.env
+.env.local
+.env.*.local
+
+# ---- Next.js build ----
+.next/
+out/
+
+# ---- Data (runtime) ----
+data/
+!data/.gitkeep
+
+# ---- WhatsApp session ----
+wa-session/
+
+# ---- SQLite ----
+*.db
+*.db-journal
+*.db-wal
+
+# ---- OS files ----
+.DS_Store
+Thumbs.db
+
+# ---- IDE ----
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ---- Logs ----
+*.log
+pm2-logs/
+
+# ---- TypeScript ----
+*.tsbuildinfo
+next-env.d.ts

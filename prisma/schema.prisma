@@ -1,0 +1,120 @@
+// =============================================================================
+// InTouch — Prisma Schema
+// Canonical database schema. Source of truth for all data models.
+// Reference: ARCHITECTURE.md §3 — Data Models
+//
+// NOTE: SQLite does not support Prisma enums. ContactStatus and LogType are
+// stored as plain strings. Type safety is enforced at the TypeScript level
+// via src/types/settings.ts and src/types/engine.ts.
+//
+// ContactStatus values: "ACTIVE" | "PAUSED" | "ESCALATED"
+// LogType values:       "AUTO_MESSAGE" | "REPLY_DETECTED" | "ESCALATION"
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Models
+// -----------------------------------------------------------------------------
+
+/// A person you want to stay in touch with.
+/// Lifecycle: ACTIVE → (auto-msgs fail) → ESCALATED → (reply or manual reset) → ACTIVE
+///            ACTIVE → (user pauses) → PAUSED → (user resumes) → ACTIVE
+model Contact {
+  id               String   @id @default(cuid())
+  name             String
+  phone            String   @unique // E.164 format, e.g. "+919876543210"
+  status           String   @default("ACTIVE") // "ACTIVE" | "PAUSED" | "ESCALATED"
+  unansweredCount  Int      @default(0) // 0, 1, or 2
+  lastActivityAt   DateTime? // Nullable — null until first scan detects a message
+  lastMessageIdSent String? // FK to Message — prevents sending the same message consecutively
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  lastMessage   Message?         @relation("LastSentMessage", fields: [lastMessageIdSent], references: [id], onDelete: SetNull)
+  messagePool   ContactMessage[]
+  logs          MessageLog[]
+  scheduledSend ScheduledSend?
+}
+
+/// A message template in the pool (global or per-contact).
+model Message {
+  id       String  @id @default(cuid())
+  content  String
+  isGlobal Boolean @default(true) // true = available to all contacts
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  contactAssignments ContactMessage[]
+  logs               MessageLog[]
+  scheduledSends     ScheduledSend[]
+  lastSentTo         Contact[]        @relation("LastSentMessage")
+}
+
+/// Junction table: assigns a Message to a specific Contact's personal pool.
+/// Composite PK on (contactId, messageId).
+model ContactMessage {
+  contactId String
+  messageId String
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, messageId])
+}
+
+/// Audit log for every significant event: auto-message sent, reply detected, escalation.
+/// Pruned nightly by DatabaseMaintenanceService (default: retain 90 days).
+model MessageLog {
+  id        String  @id @default(cuid())
+  contactId String
+  messageId String? // Nullable — null for REPLY_DETECTED and ESCALATION events
+  content   String  // Actual text sent (denormalized for history after message deletion)
+  type      String  // "AUTO_MESSAGE" | "REPLY_DETECTED" | "ESCALATION"
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  contact Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  message Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([contactId])
+  @@index([createdAt])
+  @@index([type, createdAt]) // For safety fuse query: COUNT WHERE type=AUTO_MESSAGE AND createdAt>=today
+}
+
+/// A pending auto-message scheduled for future delivery.
+/// At most ONE per contact (enforced by unique constraint on contactId).
+/// Created by Scanner, consumed and deleted by Dispatcher.
+model ScheduledSend {
+  id          String   @id @default(cuid())
+  contactId   String   @unique // Only one pending send per contact
+  messageId   String
+  content     String   // Resolved message text (denormalized)
+  scheduledAt DateTime // Random time within send window
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([scheduledAt]) // For dispatcher query: WHERE scheduledAt <= now()
+}
+
+/// Key-value store for application settings.
+/// Values are JSON-encoded strings. Parsed at runtime by SettingsService.
+model Setting {
+  key   String @id
+  value String // JSON-encoded
+}

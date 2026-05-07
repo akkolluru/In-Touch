@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import ConnectionBanner from "./ConnectionBanner";
+import { PageTransition } from "./PageTransition";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -13,13 +14,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="app-layout">
+    <div className="flex h-screen overflow-hidden bg-midnight-950">
       <Sidebar />
-      <main className="main-content">
-        <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+      <main className="flex-1 overflow-y-auto relative z-0">
+        <div className="max-w-[1200px] mx-auto p-8 lg:p-12">
           <ConnectionBanner />
-          <div className="animate-fade-in">
-            {children}
+          <div key={pathname}>
+            <PageTransition>
+              {children}
+            </PageTransition>
           </div>
         </div>
       </main>

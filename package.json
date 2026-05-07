@@ -22,8 +22,11 @@
   },
   "dependencies": {
     "@prisma/client": "^5.14.0",
+    "clsx": "^2.1.1",
     "dotenv": "^17.4.2",
+    "framer-motion": "^12.38.0",
     "jose": "^6.2.3",
+    "lucide-react": "^1.14.0",
     "next": "^14.2.0",
     "node-cron": "^3.0.3",
     "nodemailer": "^6.9.0",
@@ -33,6 +36,7 @@
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "react-qr-code": "^2.0.21",
+    "tailwind-merge": "^3.5.0",
     "whatsapp-web.js": "^1.26.0",
     "zod": "^3.23.0"
   },
@@ -43,7 +47,10 @@
     "@types/qrcode-terminal": "^0.12.2",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.14",
     "prisma": "^5.14.0",
+    "tailwindcss": "^3.4.19",
     "tsx": "^4.10.0",
     "typescript": "^5.4.0"
   }

@@ -26,17 +26,8 @@ export const logger = pino({
       return { level: label };
     },
   },
-  transport:
-    process.env.NODE_ENV !== "production"
-      ? {
-          target: "pino-pretty",
-          options: {
-            colorize: true,
-            translateTime: "SYS:HH:MM:ss.l",
-            ignore: "pid,hostname",
-          },
-        }
-      : undefined,
+  // Disabled pino-pretty transport because it spawns Worker Threads which crash Next.js dev server
+  // on hot reload (the "vendor-chunks/lib/worker.js" and "worker has exited" errors).
 });
 
 /**

@@ -14,13 +14,13 @@ import { ContactStatus, LogType, type IEngine } from "../types";
 
 const log = createChildLogger("Engine");
 
-// Singleton instance
-let engineInstance: IEngine | null = null;
+// Store singleton in globalThis to survive Next.js HMR (Hot Module Replacement)
+const globalForEngine = globalThis as unknown as { engineInstance: IEngine | null };
 
 export async function initializeEngine(): Promise<IEngine> {
-  if (engineInstance) {
+  if (globalForEngine.engineInstance) {
     log.debug("Engine already initialized, returning existing instance");
-    return engineInstance;
+    return globalForEngine.engineInstance;
   }
 
   log.info("Booting InTouch Engine...");
@@ -97,7 +97,7 @@ export async function initializeEngine(): Promise<IEngine> {
   }, { timezone: env.TZ });
 
   // 5. Store singleton
-  engineInstance = {
+  globalForEngine.engineInstance = {
     whatsapp,
     scanner,
     scheduler,
@@ -106,12 +106,12 @@ export async function initializeEngine(): Promise<IEngine> {
   };
 
   log.info("✅ InTouch Engine booted successfully");
-  return engineInstance;
+  return globalForEngine.engineInstance;
 }
 
 export function getEngine(): IEngine {
-  if (!engineInstance) {
+  if (!globalForEngine.engineInstance) {
     throw new Error("Engine has not been initialized. Call initializeEngine() first.");
   }
-  return engineInstance;
+  return globalForEngine.engineInstance;
 }

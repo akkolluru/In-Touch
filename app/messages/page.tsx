@@ -1,21 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import type { Message } from "@prisma/client";
+import { useEffect, useState } from "react";
+import { Message } from "@prisma/client";
+import { motion, AnimatePresence } from "framer-motion";
+import { MessageSquarePlus, Trash2, MessageCircle } from "lucide-react";
 
 export default function MessagesPage() {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [newContent, setNewContent] = useState("");
-  const [error, setError] = useState("");
+  const [content, setContent] = useState("");
 
   const fetchMessages = async () => {
-    try {
-      const res = await fetch("/api/messages");
-      if (res.ok) setMessages(await res.json());
-    } finally {
-      setLoading(false);
-    }
+    const res = await fetch("/api/messages");
+    const data = await res.json();
+    setMessages(data);
   };
 
   useEffect(() => {
@@ -24,80 +21,92 @@ export default function MessagesPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
-    const res = await fetch("/api/messages", {
+    if (!content.trim()) return;
+    
+    await fetch("/api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: newContent }),
+      body: JSON.stringify({ content }),
     });
-    
-    if (res.ok) {
-      setNewContent("");
-      fetchMessages();
-    } else {
-      setError("Failed to add message");
-    }
+    setContent("");
+    fetchMessages();
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this message?")) return;
-    await fetch(`/api/messages/${id}`, { method: "DELETE" });
+    await fetch(`/api/messages?id=${id}`, { method: "DELETE" });
     fetchMessages();
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-8">
-        <h1>Global Message Pool</h1>
-        <p>These messages are chosen randomly when a contact has no personal pool.</p>
+    <div className="pt-2">
+      <div className="flex items-center gap-3 mb-8">
+        <div className="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center text-primary-400 border border-primary-500/30">
+          <MessageCircle size={20} />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-white mb-1">Global Message Pool</h1>
+          <p className="text-slate-400 text-sm">The engine randomly selects from these templates to send to inactive contacts.</p>
+        </div>
       </div>
 
-      <div className="glass-panel mb-8" style={{ padding: "1.5rem" }}>
-        <h3 className="mb-4">Add Global Message</h3>
-        <form onSubmit={handleAdd} className="flex gap-4 items-center">
-          <input 
-            type="text" 
-            placeholder="e.g. Hey! It's been a while, how are things?" 
-            value={newContent} 
-            onChange={e => setNewContent(e.target.value)} 
-            required 
-            style={{ flex: 1 }}
-          />
-          <button type="submit">Add Message</button>
+      <div className="glass-panel p-6 mb-8 border-midnight-600">
+        <form onSubmit={handleAdd} className="flex gap-4">
+          <div className="flex-1 relative">
+            <input
+              type="text"
+              placeholder="e.g. Hey! It's been a while, how have you been?"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              className="w-full pr-12"
+              required
+            />
+          </div>
+          <motion.button 
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            type="submit"
+            className="shadow-[0_0_20px_rgba(14,165,233,0.3)]"
+          >
+            <MessageSquarePlus size={18} />
+            Add to Pool
+          </motion.button>
         </form>
-        {error && <p className="mt-2" style={{ color: "var(--accent-danger)" }}>{error}</p>}
       </div>
 
-      <div className="glass-panel" style={{ padding: "1rem 0" }}>
-        {loading ? (
-          <p style={{ padding: "1.5rem", textAlign: "center" }}>Loading...</p>
-        ) : messages.length === 0 ? (
-          <p style={{ padding: "1.5rem", textAlign: "center" }}>No messages in the global pool.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Message Content</th>
-                <th style={{ width: "100px" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {messages.map(msg => (
-                <tr key={msg.id}>
-                  <td>{msg.content}</td>
-                  <td>
-                    <button 
-                      onClick={() => handleDelete(msg.id)}
-                      className="danger"
-                      style={{ padding: "0.4rem 0.8rem", fontSize: "0.85rem" }}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="space-y-4">
+        <AnimatePresence>
+          {messages.map((msg) => (
+            <motion.div
+              key={msg.id}
+              layout
+              initial={{ opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+              className="glass-panel p-5 flex items-center justify-between border-midnight-600 hover:border-white/10 transition-colors group"
+            >
+              <p className="text-slate-200 text-lg leading-relaxed pr-8">{msg.content}</p>
+              
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => handleDelete(msg.id)}
+                className="opacity-0 group-hover:opacity-100 p-2 text-rose-500 hover:bg-rose-500/20 bg-rose-500/10 rounded-xl transition-all border border-rose-500/20 shadow-none flex-shrink-0"
+              >
+                <Trash2 size={18} />
+              </motion.button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        
+        {messages.length === 0 && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-12 text-slate-500 glass-panel border-white/5 border-dashed"
+          >
+            <MessageCircle size={48} className="mx-auto mb-4 opacity-20" />
+            <p>Your message pool is empty. Add a template above.</p>
+          </motion.div>
         )}
       </div>
     </div>

@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
+import { motion } from "framer-motion";
+import { Wifi, WifiOff, QrCode } from "lucide-react";
+import { Modal } from "../ui/Modal";
 
 export default function ConnectionBanner() {
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected" | "qr">("connecting");
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [disconnectReason, setDisconnectReason] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    // We connect to the SSE endpoint to stream events
     const eventSource = new EventSource("/api/whatsapp/events");
 
     eventSource.addEventListener("status", (e) => {
@@ -19,6 +22,7 @@ export default function ConnectionBanner() {
         setStatus("connected");
         setPhone(data.phone);
         setQrCode(null);
+        setIsModalOpen(false);
       } else {
         setStatus("disconnected");
       }
@@ -28,6 +32,7 @@ export default function ConnectionBanner() {
       const data = JSON.parse(e.data);
       setStatus("qr");
       setQrCode(data.qr);
+      setIsModalOpen(true);
     });
 
     eventSource.addEventListener("disconnected", (e) => {
@@ -36,13 +41,7 @@ export default function ConnectionBanner() {
       setDisconnectReason(data.reason);
       setPhone(null);
       setQrCode(null);
-    });
-
-    eventSource.addEventListener("error", () => {
-      // Reconnection handled automatically by browser EventSource
-      if (status !== "disconnected" && status !== "qr") {
-         // Keep current status unless it completely fails
-      }
+      setIsModalOpen(false);
     });
 
     return () => {
@@ -50,41 +49,83 @@ export default function ConnectionBanner() {
     };
   }, []);
 
-  if (status === "connecting") {
-    return null; // hide until we know the status
-  }
+  if (status === "connecting") return null;
 
   return (
-    <div className="glass-panel mb-8" style={{ padding: "1.5rem" }}>
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="mb-2">WhatsApp Connection</h2>
+    <>
+      <div className="glass-panel mb-8 p-5 flex items-center justify-between border-white/5 bg-midnight-800/40">
+        <div className="flex items-center gap-4">
           
-          <div className="flex items-center gap-2">
-            <span className={`status-dot ${status === "connected" ? "connected" : "disconnected"}`}></span>
-            <span style={{ color: status === "connected" ? "var(--accent-success)" : "var(--accent-warning)", fontWeight: 500 }}>
-              {status === "connected" ? `Connected as ${phone}` : 
-               status === "qr" ? "Action Required: Scan QR Code" : 
-               "Disconnected"}
-            </span>
+          <div className="relative flex items-center justify-center">
+            {status === "connected" ? (
+              <>
+                <motion.div 
+                  className="absolute inset-0 rounded-full bg-emerald-500/20 blur-md"
+                  animate={{ scale: [1, 1.5, 1], opacity: [0.5, 0.8, 0.5] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                />
+                <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 relative z-10 border border-emerald-500/30">
+                  <Wifi size={20} />
+                </div>
+              </>
+            ) : status === "qr" ? (
+              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 border border-blue-500/30">
+                <QrCode size={20} />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-rose-500/20 flex items-center justify-center text-rose-400 border border-rose-500/30">
+                <WifiOff size={20} />
+              </div>
+            )}
           </div>
-          
-          {disconnectReason && status === "disconnected" && (
-            <p className="mt-4" style={{ fontSize: "0.875rem", color: "var(--accent-danger)" }}>
-              Reason: {disconnectReason}
-            </p>
-          )}
+
+          <div>
+            <h2 className="text-lg font-semibold text-white tracking-tight leading-none mb-1">
+              WhatsApp Engine
+            </h2>
+            <div className="flex items-center gap-2">
+              <span className={`text-sm font-medium ${
+                status === "connected" ? "text-emerald-400" : 
+                status === "qr" ? "text-blue-400" : "text-rose-400"
+              }`}>
+                {status === "connected" ? `Active Tunnel • ${phone}` : 
+                 status === "qr" ? "Action Required: Authentication" : 
+                 "Disconnected"}
+              </span>
+            </div>
+            {disconnectReason && status === "disconnected" && (
+              <p className="text-xs text-rose-500 mt-1">Reason: {disconnectReason}</p>
+            )}
+          </div>
         </div>
 
-        {status === "qr" && qrCode && (
-          <div style={{ background: "white", padding: "1rem", borderRadius: "8px" }} className="animate-fade-in">
-            <QRCode value={qrCode} size={150} />
-            <p style={{ color: "#333", fontSize: "0.75rem", marginTop: "0.5rem", textAlign: "center", fontWeight: "bold" }}>
-              Scan with WhatsApp
-            </p>
-          </div>
+        {status === "qr" && (
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setIsModalOpen(true)}
+            className="bg-blue-500/10 text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 px-4 py-2 rounded-lg text-sm font-medium shadow-none"
+          >
+            Show QR Code
+          </motion.button>
         )}
       </div>
-    </div>
+
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <div className="p-8 flex flex-col items-center justify-center">
+          <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center text-blue-400 mb-6 border border-blue-500/30 shadow-[0_0_30px_rgba(59,130,246,0.3)]">
+            <QrCode size={32} />
+          </div>
+          <h2 className="text-2xl font-bold text-white mb-2">Scan QR Code</h2>
+          <p className="text-slate-400 text-center mb-8 text-sm">
+            Open WhatsApp on your phone and link a device to start the automation engine.
+          </p>
+          
+          <div className="bg-white p-4 rounded-2xl shadow-xl">
+            {qrCode && <QRCode value={qrCode} size={200} />}
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }

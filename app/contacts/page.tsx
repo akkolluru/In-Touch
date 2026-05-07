@@ -150,7 +150,7 @@ export default function ContactsPage() {
             >
               <button 
                 onClick={() => setSelectedContact(contact)}
-                className="absolute top-4 right-4 p-2 bg-transparent border-transparent shadow-none text-slate-500 hover:text-white hover:bg-white/5 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
+                className="absolute top-4 right-4 w-8 h-8 p-0 inline-flex items-center justify-center bg-transparent border-transparent shadow-none text-slate-500 hover:text-white hover:bg-white/5 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
               >
                 <MoreVertical size={18} />
               </button>

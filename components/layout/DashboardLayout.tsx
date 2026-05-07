@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import Sidebar from "./Sidebar";
+import TopNav from "./TopNav";
 import ConnectionBanner from "./ConnectionBanner";
 import { PageTransition } from "./PageTransition";
 
@@ -14,10 +14,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-midnight-950">
-      <Sidebar />
+    <div className="flex flex-col h-screen overflow-hidden bg-midnight-950">
+      <TopNav />
       <main className="flex-1 overflow-y-auto relative z-0">
-        <div className="max-w-[1200px] mx-auto p-8 lg:p-12">
+        <div className="max-w-[1600px] w-full mx-auto p-8 lg:p-12">
           <ConnectionBanner />
           <div key={pathname}>
             <PageTransition>

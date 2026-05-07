@@ -32,15 +32,15 @@
   }
 
   button {
-    @apply cursor-pointer bg-primary-600 text-white px-5 py-2.5 rounded-lg font-medium transition-all flex justify-center items-center gap-2 hover:bg-primary-500;
+    @apply cursor-pointer bg-primary-500 text-black px-6 py-2.5 rounded-full font-medium transition-all flex justify-center items-center gap-2 hover:bg-primary-400 border border-transparent;
   }
 
   button:disabled {
-    @apply opacity-50 cursor-not-allowed bg-primary-600;
+    @apply opacity-50 cursor-not-allowed bg-midnight-700 text-slate-400 border-midnight-600;
   }
 
   button.danger {
-    @apply bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20;
+    @apply bg-transparent text-slate-400 border-midnight-600 hover:border-slate-400 hover:text-slate-100;
   }
 
   button.secondary {
@@ -49,19 +49,19 @@
 
   /* Modern Badges */
   .badge {
-    @apply px-2.5 py-0.5 rounded-md text-xs font-medium tracking-wide inline-flex items-center gap-1.5 border;
+    @apply px-3 py-1 rounded-full text-xs font-medium tracking-wide inline-flex items-center gap-1.5 border;
   }
 
   .badge.active {
-    @apply bg-emerald-500/10 text-emerald-400 border-emerald-500/20;
+    @apply bg-primary-500/10 text-primary-500 border-primary-500/20;
   }
 
   .badge.paused {
-    @apply bg-slate-500/10 text-slate-400 border-slate-500/20;
+    @apply bg-midnight-800 text-slate-400 border-midnight-600;
   }
 
   .badge.escalated {
-    @apply bg-amber-500/10 text-amber-400 border-amber-500/20;
+    @apply bg-transparent text-white border-white/20;
   }
 }
 
@@ -72,10 +72,10 @@
   }
   
   .status-dot.connected {
-    @apply bg-emerald-400;
+    @apply bg-primary-500;
   }
   
   .status-dot.disconnected {
-    @apply bg-rose-500;
+    @apply bg-slate-600;
   }
 }

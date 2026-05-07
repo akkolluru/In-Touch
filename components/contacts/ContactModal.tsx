@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { Contact, Message } from "@prisma/client";
 import { Modal } from "../ui/Modal";
 import { motion } from "framer-motion";
-import { Trash2, Save, MessageSquarePlus, Check, X } from "lucide-react";
+import { Trash2, Save, MessageSquarePlus, Check, X, CheckSquare, Square } from "lucide-react";
 
 interface ContactModalProps {
   contact: Contact | null;
   isOpen: boolean;
   onClose: () => void;
-  onUpdate: () => void; // Triggered when contact is edited or deleted
+  onUpdate: () => void;
 }
 
 export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModalProps) {
@@ -18,7 +18,6 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   
-  // Pool management state
   const [globalMessages, setGlobalMessages] = useState<Message[]>([]);
   const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
   const [isLoadingPool, setIsLoadingPool] = useState(false);
@@ -44,12 +43,10 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
     if (!contact) return;
     setIsLoadingPool(true);
     try {
-      // Fetch global pool
       const globalRes = await fetch("/api/messages");
       const globalData = await globalRes.json();
       setGlobalMessages(globalData);
 
-      // Fetch personal pool
       const personalRes = await fetch(`/api/contacts/${contact.id}/pool`);
       const personalData = await personalRes.json();
       
@@ -89,13 +86,11 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
     const isAssigned = assignedIds.has(messageId);
     
     if (isAssigned) {
-      // Remove
       await fetch(`/api/contacts/${contact.id}/pool?messageId=${messageId}`, { method: "DELETE" });
       const next = new Set(assignedIds);
       next.delete(messageId);
       setAssignedIds(next);
     } else {
-      // Add
       await fetch(`/api/contacts/${contact.id}/pool`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -107,11 +102,38 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
     }
   };
 
+  const toggleAll = async () => {
+    if (!contact) return;
+    
+    const allSelected = globalMessages.every(msg => assignedIds.has(msg.id));
+    
+    if (allSelected) {
+      // Deselect all - do sequentially or Promise.all. For simplicity, just use the endpoint for each
+      await Promise.all(globalMessages.map(msg => 
+        fetch(`/api/contacts/${contact.id}/pool?messageId=${msg.id}`, { method: "DELETE" })
+      ));
+      setAssignedIds(new Set());
+    } else {
+      // Select all unselected
+      const unselected = globalMessages.filter(msg => !assignedIds.has(msg.id));
+      await Promise.all(unselected.map(msg => 
+        fetch(`/api/contacts/${contact.id}/pool`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messageId: msg.id }),
+        })
+      ));
+      setAssignedIds(new Set(globalMessages.map(msg => msg.id)));
+    }
+  };
+
   if (!contact) return null;
+
+  const allSelected = globalMessages.length > 0 && globalMessages.every(msg => assignedIds.has(msg.id));
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
-      <div className="flex border-b border-midnight-600 mb-6">
+      <div className="flex border-b border-midnight-600 mb-6 relative pr-12">
         <button
           onClick={() => setActiveTab("details")}
           className={`flex-1 py-3 text-sm font-medium border-b-2 rounded-none bg-transparent shadow-none transition-colors ${
@@ -127,6 +149,12 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
           }`}
         >
           Personal Pool
+        </button>
+        <button 
+          onClick={onClose}
+          className="absolute right-2 top-2 bg-transparent shadow-none w-8 h-8 p-0 inline-flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 rounded-full"
+        >
+          <X size={20} />
         </button>
       </div>
 
@@ -169,9 +197,19 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
           </motion.div>
         ) : (
           <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }}>
-            <p className="text-sm text-slate-400 mb-4">
-              Select which global templates this contact should receive. If none are selected, the engine will use the entire global pool.
-            </p>
+            <div className="flex justify-between items-center mb-4">
+              <p className="text-sm text-slate-400 pr-4">
+                Select templates for this contact.
+              </p>
+              {globalMessages.length > 0 && (
+                <button 
+                  onClick={toggleAll}
+                  className="secondary px-3 py-1.5 text-xs rounded-md shadow-none whitespace-nowrap"
+                >
+                  {allSelected ? "Deselect All" : "Select All"}
+                </button>
+              )}
+            </div>
             
             {isLoadingPool ? (
               <div className="text-center py-8 text-slate-500">Loading templates...</div>
@@ -180,7 +218,7 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
                 No messages in the global pool.
               </div>
             ) : (
-              <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
+              <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 mb-6">
                 {globalMessages.map(msg => {
                   const isAssigned = assignedIds.has(msg.id);
                   return (
@@ -189,13 +227,13 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
                       onClick={() => toggleAssignment(msg.id)}
                       className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-4 ${
                         isAssigned 
-                          ? "bg-primary-500/10 border-primary-500/30 text-white" 
+                          ? "bg-primary-500 text-black border-transparent" 
                           : "bg-midnight-950 border-midnight-600 text-slate-400 hover:border-midnight-500"
                       }`}
                     >
                       <span className="text-sm line-clamp-2">{msg.content}</span>
                       <div className={`w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 ${
-                        isAssigned ? "bg-primary-500 border-primary-500 text-white" : "border-midnight-500"
+                        isAssigned ? "bg-black border-black text-white" : "border-midnight-500"
                       }`}>
                         {isAssigned && <Check size={12} strokeWidth={3} />}
                       </div>
@@ -204,6 +242,15 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
                 })}
               </div>
             )}
+            
+            <div className="pt-4 border-t border-midnight-600 flex justify-end items-center">
+              <button 
+                onClick={onClose}
+                className="shadow-none"
+              >
+                Done
+              </button>
+            </div>
           </motion.div>
         )}
       </div>

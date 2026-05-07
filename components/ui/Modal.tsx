@@ -34,12 +34,6 @@ export function Modal({ isOpen, onClose, children }: ModalProps) {
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
               className="glass-panel pointer-events-auto shadow-[0_0_50px_rgba(14,165,233,0.1)] max-w-md w-full relative"
             >
-              <button 
-                onClick={onClose}
-                className="absolute top-4 right-4 bg-transparent shadow-none p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full"
-              >
-                <X size={20} />
-              </button>
               {children}
             </motion.div>
           </div>

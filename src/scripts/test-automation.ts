@@ -10,6 +10,7 @@ import { logger } from "../lib/logger";
 import { WhatsAppService } from "../engine/whatsapp.service";
 import { ScannerService } from "../engine/scanner.service";
 import { SchedulerService } from "../engine/scheduler.service";
+import { NotificationService } from "../engine/notification.service";
 import { SettingKey } from "../types";
 
 async function setupTestData() {
@@ -76,7 +77,8 @@ async function main() {
   logger.info("WhatsApp is connected!");
 
   // 2. Initialize Engine Services
-  const scheduler = new SchedulerService(waService);
+  const notification = new NotificationService();
+  const scheduler = new SchedulerService(waService, notification);
   const scanner = new ScannerService(waService, scheduler);
 
   // 3. Force Inactivity Threshold to 0 for testing

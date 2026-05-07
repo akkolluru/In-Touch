@@ -9,7 +9,8 @@ import {
   type Contact, 
   type ISchedulerService, 
   type IWhatsAppService,
-  type IMessageGenerator
+  type IMessageGenerator,
+  type INotificationService
 } from "../types";
 
 const log = createChildLogger("SchedulerService");
@@ -17,7 +18,10 @@ const log = createChildLogger("SchedulerService");
 export class SchedulerService implements ISchedulerService {
   private generator: IMessageGenerator;
 
-  constructor(private whatsapp: IWhatsAppService) {
+  constructor(
+    private whatsapp: IWhatsAppService,
+    private notification: INotificationService
+  ) {
     // Strategy Pattern: Currently hardcoded to Pool Generator, but
     // ready for AIMessageGenerator swap in the future.
     this.generator = new PoolMessageGenerator();
@@ -108,7 +112,7 @@ export class SchedulerService implements ISchedulerService {
         { sentToday: autoMessagesSentToday, limit: maxDaily },
         "SAFETY FUSE TRIGGERED: Daily auto-message limit reached. Halting dispatch."
       );
-      // NOTE: Here we would trigger INotificationService.sendSafetyFuseAlert
+      await this.notification.sendSafetyFuseAlert(autoMessagesSentToday, maxDaily);
       return;
     }
 
@@ -165,6 +169,9 @@ export class SchedulerService implements ISchedulerService {
         ]);
 
         log.info({ contactId: schedule.contactId }, "Message dispatched and database updated successfully");
+
+        // C. Send receipt email
+        await this.notification.sendMessageSentEmail(schedule.contact, schedule.content);
 
       } catch (err) {
         log.error({ contactId: schedule.contactId, err }, "Failed to dispatch message");

@@ -15,7 +15,11 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     if (body.action === "edit") {
       const updated = await db.contact.update({
         where: { id: params.id },
-        data: { name: body.name, phone: body.phone }
+        data: { 
+          name: body.name, 
+          phone: body.phone,
+          inactivityDaysOverride: body.inactivityDaysOverride === "" ? null : (body.inactivityDaysOverride ? parseInt(body.inactivityDaysOverride, 10) : undefined)
+        }
       });
       return NextResponse.json(updated);
     }
@@ -29,7 +33,15 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       try {
         const engine = getEngine();
         if (!engine || !engine.whatsapp) {
-          return NextResponse.json({ error: "WhatsApp Engine not ready. Is it connected?" }, { status: 503 });
+          return NextResponse.json({ error: "WhatsApp Engine missing." }, { status: 503 });
+        }
+
+        if (!engine.whatsapp.isReady()) {
+          return NextResponse.json({ error: "WhatsApp is still booting up. Please wait 10 seconds and try again." }, { status: 503 });
+        }
+
+        if (!engine.whatsapp.isConnected()) {
+          return NextResponse.json({ error: "WhatsApp is not authenticated. Please navigate to the System Overview page and scan the QR code first!" }, { status: 403 });
         }
         
         const contact = await ContactService.getById(params.id);

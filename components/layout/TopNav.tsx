@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { LayoutDashboard, Users, MessageSquare, LogOut, Bot, Menu, X as CloseIcon } from "lucide-react";
+import { LayoutDashboard, Users, MessageSquare, LogOut, Bot, Menu, X as CloseIcon, Activity } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const links = [
-  { href: "/", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
+  { href: "/", label: "Home", icon: <LayoutDashboard size={18} /> },
+  { href: "/system", label: "System", icon: <Activity size={18} /> },
   { href: "/contacts", label: "Contacts", icon: <Users size={18} /> },
   { href: "/messages", label: "Message Pool", icon: <MessageSquare size={18} /> },
 ];

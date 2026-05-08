@@ -59,6 +59,9 @@ export interface IWhatsAppService {
   /** Start whatsapp-web.js client, load/save session to disk */
   initialize(): Promise<void>;
 
+  /** Check if the client process has booted enough to process status requests */
+  isReady(): boolean;
+
   /** Return connected/disconnected + phone number */
   getConnectionStatus(): WhatsAppConnectionStatus;
 

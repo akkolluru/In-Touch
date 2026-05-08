@@ -72,10 +72,7 @@ export async function initializeEngine(): Promise<IEngine> {
     }
   });
 
-  // 3. Initialize WhatsApp Client
-  await whatsapp.initialize();
-
-  // 4. Setup Cron Jobs
+  // 3. Setup Cron Jobs
   log.info("Setting up engine cron schedules...");
 
   // Scanner (Hourly)
@@ -96,7 +93,7 @@ export async function initializeEngine(): Promise<IEngine> {
     await maintenance.pruneOldLogs();
   }, { timezone: env.TZ });
 
-  // 5. Store singleton
+  // 4. Store singleton IMMEDIATELY so the frontend SSE stream can hook into events during boot
   globalForEngine.engineInstance = {
     whatsapp,
     scanner,
@@ -105,13 +102,24 @@ export async function initializeEngine(): Promise<IEngine> {
     maintenance,
   };
 
-  log.info("✅ InTouch Engine booted successfully");
+  // 5. Initialize WhatsApp Client (This blocks for 20s as Chromium boots)
+  // We don't await this here if we want the engine to be available immediately,
+  // BUT we want to log when it's done. 
+  whatsapp.initialize().then(() => {
+    log.info("✅ WhatsApp Client booted successfully");
+  }).catch(err => {
+    log.error({ err }, "Failed to boot WhatsApp client");
+  });
+
+  log.info("✅ InTouch Engine singleton registered");
   return globalForEngine.engineInstance;
 }
 
 export function getEngine(): IEngine {
   if (!globalForEngine.engineInstance) {
-    throw new Error("Engine has not been initialized. Call initializeEngine() first.");
+    // Fire it up in case instrumentation didn't catch it
+    initializeEngine().catch(console.error);
+    throw new Error("Engine is still starting up. Please wait.");
   }
   return globalForEngine.engineInstance;
 }

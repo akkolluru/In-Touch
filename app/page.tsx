@@ -1,141 +1,97 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Activity, Users, Send, AlertTriangle, Calendar } from "lucide-react";
+import { motion, useMotionTemplate, useMotionValue } from "framer-motion";
+import { Bot, Activity, Users } from "lucide-react";
+import Link from "next/link";
+import { MouseEvent } from "react";
 
-interface Stats {
-  activeContacts: number;
-  totalContacts: number;
-  messagesSent7Days: number;
-  pendingSends: number;
-  escalatedContacts: number;
-  nextPendingMessage?: any;
-}
+export default function LandingPage() {
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.1 }
+  function handleMouseMove({ currentTarget, clientX, clientY }: MouseEvent) {
+    const { left, top } = currentTarget.getBoundingClientRect();
+    mouseX.set(clientX - left);
+    mouseY.set(clientY - top);
   }
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
-};
-
-export default function DashboardHome() {
-  const [stats, setStats] = useState<Stats | null>(null);
-
-  useEffect(() => {
-    fetch("/api/dashboard/stats")
-      .then((res) => res.json())
-      .then((data) => setStats(data));
-  }, []);
-
-  if (!stats) return null; // Let PageTransition handle the entry once loaded
 
   return (
-    <div className="pt-2">
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center text-primary-400 border border-primary-500/30">
-          <Activity size={20} />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white mb-1">System Overview</h1>
-          <p className="text-slate-400 text-sm">Real-time metrics for your automation engine</p>
-        </div>
-      </div>
-
-      <motion.div 
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
-      >
-        <motion.div variants={itemVariants} className="glass-panel p-6 border-midnight-600 relative overflow-hidden group">
-          <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-            <Users size={64} />
-          </div>
-          <p className="text-slate-400 text-sm font-medium mb-1">Active Contacts</p>
-          <p className="text-4xl font-bold text-white tracking-tight">
-            {stats.activeContacts}
-            <span className="text-lg text-slate-500 ml-1">/ {stats.totalContacts}</span>
-          </p>
-        </motion.div>
-
-        <motion.div variants={itemVariants} className="glass-panel p-6 border-midnight-600 relative overflow-hidden group">
-          <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-            <Send size={64} />
-          </div>
-          <p className="text-slate-400 text-sm font-medium mb-1">Sent (7 Days)</p>
-          <p className="text-4xl font-bold text-white tracking-tight">{stats.messagesSent7Days}</p>
-        </motion.div>
-
-        <motion.div variants={itemVariants} className="glass-panel p-6 border-midnight-600 relative overflow-hidden group">
-          <p className="text-slate-400 text-sm font-medium mb-1">Pending Sends</p>
-          <p className="text-4xl font-bold text-white tracking-tight">{stats.pendingSends}</p>
-        </motion.div>
-
-        <motion.div 
-          variants={itemVariants} 
-          className={`glass-panel p-6 relative overflow-hidden group ${
-            stats.escalatedContacts > 0 ? "border-amber-500/30 bg-amber-500/5 shadow-[0_0_30px_rgba(245,158,11,0.1)]" : "border-midnight-600"
-          }`}
-        >
-          {stats.escalatedContacts > 0 && (
-            <motion.div 
-              className="absolute top-4 right-4 text-amber-500"
-              animate={{ opacity: [1, 0.5, 1] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              <AlertTriangle size={24} />
-            </motion.div>
-          )}
-          <p className={`${stats.escalatedContacts > 0 ? "text-amber-400/80" : "text-slate-400"} text-sm font-medium mb-1`}>
-            Needs Attention
-          </p>
-          <p className={`text-4xl font-bold tracking-tight ${stats.escalatedContacts > 0 ? "text-amber-400" : "text-white"}`}>
-            {stats.escalatedContacts}
-          </p>
-        </motion.div>
-      </motion.div>
-
+    <div 
+      className="relative w-full h-[80vh] flex flex-col items-center justify-center overflow-hidden rounded-3xl group border border-midnight-800/50 bg-midnight-950/30"
+      onMouseMove={handleMouseMove}
+    >
+      {/* Background Glow that follows mouse */}
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="glass-panel p-6 border-midnight-600"
-      >
-        <h3 className="mb-6 text-lg font-medium text-white flex items-center gap-2">
-          <Calendar size={18} className="text-primary-400" />
-          Upcoming Schedule
-        </h3>
-        {stats.nextPendingMessage ? (
-          <div className="flex items-center justify-between bg-midnight-950/50 border border-midnight-600 p-5 rounded-xl">
-            <div>
-              <div className="font-medium text-white mb-1 flex items-center gap-2">
-                <Users size={14} className="text-slate-400"/>
-                {stats.nextPendingMessage.contact.name}
-              </div>
-              <div className="text-slate-400 text-sm italic">
-                "{stats.nextPendingMessage.content}"
-              </div>
-            </div>
-            <div className="badge bg-primary-500/10 text-primary-400 border-primary-500/20 px-4 py-2">
-              {new Date(stats.nextPendingMessage.scheduledAt).toLocaleString([], {
-                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="text-center py-8 text-slate-500 border border-midnight-600 border-dashed rounded-xl">
-            No messages are currently scheduled. The engine will pick up inactive contacts on the next scan.
-          </div>
-        )}
-      </motion.div>
+        className="pointer-events-none absolute -inset-px rounded-3xl opacity-0 transition duration-300 group-hover:opacity-100 z-0"
+        style={{
+          background: useMotionTemplate`
+            radial-gradient(
+              650px circle at ${mouseX}px ${ mouseY }px,
+              rgba(234, 236, 227, 0.05),
+              transparent 80%
+            )
+          `,
+        }}
+      />
+      
+      {/* Content */}
+      <div className="z-10 flex flex-col items-center text-center space-y-6 p-8 max-w-3xl">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.8, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 200, damping: 20 }}
+          className="w-24 h-24 rounded-[2rem] bg-midnight-900 flex items-center justify-center border border-midnight-600 text-primary-400 mb-6 shadow-2xl"
+        >
+          <Bot size={48} className="text-primary-500" />
+        </motion.div>
+        
+        <motion.h1 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="text-5xl md:text-7xl font-bold text-white tracking-tight leading-tight"
+        >
+          Welcome to <span className="text-primary-500">InTouch</span>
+        </motion.h1>
+        
+        <motion.p 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="text-lg md:text-xl text-slate-400 max-w-2xl leading-relaxed"
+        >
+          Your personal communication daemon is running flawlessly. The engine is monitoring your contacts and waiting in the shadows.
+        </motion.p>
+        
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="flex items-center gap-4 pt-10"
+        >
+          <Link href="/contacts" passHref legacyBehavior>
+            <motion.a 
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="flex items-center gap-2 bg-primary-500 text-black px-8 py-4 rounded-full font-bold shadow-[0_0_30px_rgba(234,236,227,0.15)] hover:shadow-[0_0_50px_rgba(234,236,227,0.3)] transition-all"
+            >
+              <Users size={18} />
+              Manage Contacts
+            </motion.a>
+          </Link>
+          
+          <Link href="/system" passHref legacyBehavior>
+            <motion.a 
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="flex items-center gap-2 bg-midnight-800 text-white border border-midnight-600 px-8 py-4 rounded-full font-medium hover:bg-midnight-700 transition-all"
+            >
+              <Activity size={18} />
+              Engine Status
+            </motion.a>
+          </Link>
+        </motion.div>
+      </div>
     </div>
   );
 }

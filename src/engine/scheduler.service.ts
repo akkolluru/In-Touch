@@ -46,28 +46,62 @@ export class SchedulerService implements ISchedulerService {
         throw new Error("Pool generator must return a messageId");
       }
 
-      // 2. Generate a random time for today within the send window
+      // 2. Generate a valid time avoiding 15-min collisions
       const startHour = await SettingsService.get(SettingKey.SEND_WINDOW_START);
       const endHour = await SettingsService.get(SettingKey.SEND_WINDOW_END);
       
-      const scheduledAt = new Date();
-      const currentHour = scheduledAt.getHours();
+      let scheduledAt = new Date();
+      let attempts = 0;
+      let collision = true;
 
-      if (currentHour >= endHour) {
-        // If we are past the end window, schedule for tomorrow
-        scheduledAt.setDate(scheduledAt.getDate() + 1);
-        scheduledAt.setHours(startHour, 0, 0, 0);
-      } else {
-        // Schedule for later today
-        // Random hour between Max(startHour, currentHour + 1) and endHour
-        const minHour = Math.max(startHour, currentHour);
-        // Random offset between 10 minutes and 4 hours, bounded by endHour
-        const randomMinutesOffset = Math.floor(Math.random() * (4 * 60 - 10) + 10);
+      while (collision && attempts < 10) {
+        attempts++;
+        scheduledAt = new Date(); // Reset to now
+        const currentHour = scheduledAt.getHours();
+
+        if (currentHour >= endHour) {
+          // Push to tomorrow
+          scheduledAt.setDate(scheduledAt.getDate() + 1);
+          scheduledAt.setHours(startHour, 0, 0, 0);
+        } else {
+          // Today: force hour to at least startHour
+          const minHour = Math.max(startHour, currentHour);
+          scheduledAt.setHours(minHour, 0, 0, 0); // FIX: Ensure hour is set before adding minutes
+        }
+        
+        // Pick a random offset between 10 mins and 4 hours
+        const maxMinutes = Math.min((endHour - scheduledAt.getHours()) * 60, 4 * 60);
+        const maxOffset = Math.max(maxMinutes, 15); // ensure at least 15
+        const randomMinutesOffset = Math.floor(Math.random() * (maxOffset - 10) + 10);
         scheduledAt.setMinutes(scheduledAt.getMinutes() + randomMinutesOffset);
         
-        // Cap at end window
+        // Cap at end window boundary
         if (scheduledAt.getHours() >= endHour) {
            scheduledAt.setHours(endHour - 1, 59, 0, 0);
+        }
+
+        // Check for collisions (+/- 15 mins)
+        const windowStart = new Date(scheduledAt.getTime() - 15 * 60000);
+        const windowEnd = new Date(scheduledAt.getTime() + 15 * 60000);
+
+        const existingCount = await db.scheduledSend.count({
+          where: {
+            scheduledAt: { gte: windowStart, lte: windowEnd }
+          }
+        });
+
+        if (existingCount === 0) {
+          collision = false; // Safe time found!
+        }
+      }
+
+      if (collision) {
+        log.warn("Could not find collision-free slot after 10 attempts. Forcing +15min from last scheduled.");
+        const lastScheduled = await db.scheduledSend.findFirst({
+          orderBy: { scheduledAt: 'desc' }
+        });
+        if (lastScheduled && lastScheduled.scheduledAt > new Date()) {
+          scheduledAt = new Date(lastScheduled.scheduledAt.getTime() + 16 * 60000);
         }
       }
 

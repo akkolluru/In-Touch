@@ -14,39 +14,40 @@ export default function ConnectionBanner() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    const eventSource = new EventSource("/api/whatsapp/events");
-
-    eventSource.addEventListener("status", (e) => {
-      const data = JSON.parse(e.data);
-      if (data.connected) {
-        setStatus("connected");
-        setPhone(data.phone);
-        setQrCode(null);
-        setIsModalOpen(false);
-      } else {
-        setStatus("disconnected");
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch("/api/whatsapp/status");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === "booting") {
+            setStatus("connecting");
+            setIsModalOpen(false);
+          } else if (data.status === "connected") {
+            setStatus("connected");
+            setPhone(data.phone ?? null);
+            setQrCode(null);
+            setIsModalOpen(false);
+          } else if (data.status === "qr") {
+            setQrCode(data.qr);
+            setStatus((prev) => {
+              if (prev !== "qr") setIsModalOpen(true);
+              return "qr";
+            });
+          } else {
+            setStatus("disconnected");
+            setQrCode(null);
+            setIsModalOpen(false);
+          }
+        }
+      } catch (err) {
+        // Ignore fetch errors to avoid flashing
       }
-    });
-
-    eventSource.addEventListener("qr", (e) => {
-      const data = JSON.parse(e.data);
-      setStatus("qr");
-      setQrCode(data.qr);
-      setIsModalOpen(true);
-    });
-
-    eventSource.addEventListener("disconnected", (e) => {
-      const data = JSON.parse(e.data);
-      setStatus("disconnected");
-      setDisconnectReason(data.reason);
-      setPhone(null);
-      setQrCode(null);
-      setIsModalOpen(false);
-    });
-
-    return () => {
-      eventSource.close();
     };
+
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 3000);
+
+    return () => clearInterval(interval);
   }, []);
 
   if (status === "connecting") return null;
@@ -88,7 +89,7 @@ export default function ConnectionBanner() {
                 status === "connected" ? "text-emerald-400" : 
                 status === "qr" ? "text-blue-400" : "text-rose-400"
               }`}>
-                {status === "connected" ? `Active Tunnel • ${phone}` : 
+                {status === "connected" ? `Active Tunnel${phone ? ` • ${phone}` : ""}` : 
                  status === "qr" ? "Action Required: Authentication" : 
                  "Disconnected"}
               </span>

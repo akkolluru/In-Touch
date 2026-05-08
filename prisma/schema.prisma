@@ -33,6 +33,7 @@ model Contact {
   phone            String   @unique // E.164 format, e.g. "+919876543210"
   status           String   @default("ACTIVE") // "ACTIVE" | "PAUSED" | "ESCALATED"
   unansweredCount  Int      @default(0) // 0, 1, or 2
+  inactivityDaysOverride Int? // Nullable — null means fallback to global setting
   lastActivityAt   DateTime? // Nullable — null until first scan detects a message
   lastMessageIdSent String? // FK to Message — prevents sending the same message consecutively
 

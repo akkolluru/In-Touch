@@ -4,28 +4,50 @@ import { getEngine } from "@/src/engine";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  // We use a TransformStream to push data to the client
   const stream = new TransformStream();
   const writer = stream.writable.getWriter();
-
   const encoder = new TextEncoder();
-  const pushEvent = (event: string, data: any) => {
-    writer.write(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+
+  let isClosed = false;
+  let keepAlive: ReturnType<typeof setInterval>;
+
+  // Graceful Exit
+  const cleanup = () => {
+    if (isClosed) return;
+    isClosed = true;
+    clearInterval(keepAlive);
+    try {
+      writer.close();
+    } catch (e) {
+      // Ignore if already closed
+    }
+  };
+
+  // Abort Controller listener
+  request.signal.addEventListener("abort", () => {
+    cleanup();
+  });
+
+  const pushEvent = async (event: string, data: any) => {
+    if (isClosed) return;
+    try {
+      // Try/Catch Writes
+      await writer.write(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    } catch (err) {
+      cleanup();
+    }
   };
 
   try {
     const engine = getEngine();
 
-    // 1. Send initial status immediately on connect
-    pushEvent("status", engine.whatsapp.getConnectionStatus());
+    await pushEvent("status", engine.whatsapp.getConnectionStatus());
 
-    // 2. Send QR if there is one currently pending
     const currentQr = engine.whatsapp.getQRCode();
     if (currentQr) {
-      pushEvent("qr", { qr: currentQr });
+      await pushEvent("qr", { qr: currentQr });
     }
 
-    // 3. Register listeners
     const onQR = (qr: string) => pushEvent("qr", { qr });
     const onDisconnect = (reason: string) => {
       pushEvent("disconnected", { reason, timestamp: new Date().toISOString() });
@@ -34,27 +56,26 @@ export async function GET(request: Request) {
 
     engine.whatsapp.onQRRefresh(onQR);
     engine.whatsapp.onDisconnect(onDisconnect);
-
-    // Also listen to internal Next.js Request close to clean up if possible
-    // Note: Next.js App Router doesn't give us a direct "on close" event on the Request
-    // in Edge/Node standard Request APIs easily, so we rely on the client keeping the connection open.
-    // If the client disconnects, writer.write() will eventually throw and we catch it below.
-
   } catch (err) {
-    // Engine might not be ready
-    pushEvent("error", { message: "Engine not ready" });
-    writer.close();
+    await pushEvent("error", { message: "Engine not ready" });
+    cleanup();
   }
 
-  // Keep alive ping every 15s to prevent timeouts
-  const keepAlive = setInterval(() => {
-    writer.write(encoder.encode(`:\n\n`)).catch(() => clearInterval(keepAlive));
+  // Heartbeat to prevent Docker network timeouts
+  keepAlive = setInterval(async () => {
+    if (isClosed) return;
+    try {
+      await writer.write(encoder.encode(`: heartbeat\n\n`));
+    } catch (err) {
+      cleanup();
+    }
   }, 15000);
 
+  // Proper Headers
   return new Response(stream.readable, {
     headers: {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-cache, no-transform",
       "Connection": "keep-alive",
     },
   });

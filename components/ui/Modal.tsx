@@ -32,7 +32,7 @@ export function Modal({ isOpen, onClose, children }: ModalProps) {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="glass-panel pointer-events-auto shadow-[0_0_50px_rgba(14,165,233,0.1)] max-w-md w-full relative"
+              className="glass-panel pointer-events-auto shadow-[0_0_50px_rgba(14,165,233,0.1)] max-w-md w-full relative overflow-hidden"
             >
               {children}
             </motion.div>

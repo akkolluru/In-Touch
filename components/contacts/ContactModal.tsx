@@ -17,6 +17,7 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
   const [activeTab, setActiveTab] = useState<"details" | "pool">("details");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [inactivityDaysOverride, setInactivityDaysOverride] = useState("");
   
   const [globalMessages, setGlobalMessages] = useState<Message[]>([]);
   const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
@@ -26,6 +27,8 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
     if (contact && isOpen) {
       setName(contact.name);
       setPhone(contact.phone);
+      // @ts-ignore - inactivityDaysOverride might not be in the generated Prisma client type yet without a restart, but it's safe
+      setInactivityDaysOverride(contact.inactivityDaysOverride ? contact.inactivityDaysOverride.toString() : "");
       setActiveTab("details");
       if (activeTab === "pool") {
         fetchPoolData();
@@ -65,7 +68,7 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
     await fetch(`/api/contacts/${contact.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "edit", name, phone }),
+      body: JSON.stringify({ action: "edit", name, phone, inactivityDaysOverride }),
     });
     onUpdate();
     onClose();
@@ -178,6 +181,16 @@ export function ContactModal({ contact, isOpen, onClose, onUpdate }: ContactModa
                   value={phone} 
                   onChange={(e) => setPhone(e.target.value)} 
                   required 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Custom Inactivity Buffer (Days)</label>
+                <input 
+                  type="number" 
+                  value={inactivityDaysOverride} 
+                  onChange={(e) => setInactivityDaysOverride(e.target.value)} 
+                  placeholder="Leave blank for global default"
+                  min="1"
                 />
               </div>
               

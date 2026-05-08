@@ -67,8 +67,8 @@ export class ScannerService implements IScannerService {
     const diffMs = now.getTime() - lastActivity.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-    // 4. Get the threshold setting
-    const inactivityThreshold = await SettingsService.get(SettingKey.INACTIVITY_DAYS);
+    // 4. Get the threshold setting (override takes precedence over global)
+    const inactivityThreshold = contact.inactivityDaysOverride ?? await SettingsService.get(SettingKey.INACTIVITY_DAYS);
 
     if (diffDays >= inactivityThreshold) {
       log.info(

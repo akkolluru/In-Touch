@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Contact } from "@prisma/client";
 import { ContactStatus } from "@/src/types";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, Variants } from "framer-motion";
 import { Users, UserPlus, Play, Pause, Bell, CheckCircle2, Phone, Clock, MessageCircle, MoreVertical } from "lucide-react";
 import { cn } from "@/src/lib/utils";
 import { ContactModal } from "@/components/contacts/ContactModal";
@@ -54,21 +54,28 @@ export default function ContactsPage() {
     fetchContacts();
   };
 
+  const [testingId, setTestingId] = useState<string | null>(null);
+
   const handleTestConnection = async (id: string) => {
-    const res = await fetch(`/api/contacts/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "testMessage" }),
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      alert(`Test failed: ${data.error}`);
-    } else {
-      alert("Test message sent successfully!");
+    setTestingId(id);
+    try {
+      const res = await fetch(`/api/contacts/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "testMessage" }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(`${data.error}`);
+      } else {
+        alert("Test message sent successfully!");
+      }
+    } finally {
+      setTestingId(null);
     }
   };
 
-  const containerVariants = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0 },
     show: {
       opacity: 1,
@@ -76,7 +83,7 @@ export default function ContactsPage() {
     }
   };
 
-  const cardVariants = {
+  const cardVariants: Variants = {
     hidden: { opacity: 0, y: 20, scale: 0.95 },
     show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 400, damping: 30 } }
   };
@@ -203,12 +210,19 @@ export default function ContactsPage() {
                 </motion.button>
 
                 <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                  whileHover={testingId === contact.id ? {} : { scale: 1.05 }}
+                  whileTap={testingId === contact.id ? {} : { scale: 0.95 }}
                   onClick={() => handleTestConnection(contact.id)}
-                  className="flex-1 px-3 py-2 text-sm rounded-lg border border-primary-500/20 bg-primary-500/10 text-primary-400 font-medium flex items-center justify-center gap-2 hover:bg-primary-500/20 transition-all shadow-none"
+                  disabled={testingId === contact.id}
+                  className={cn(
+                    "flex-1 px-3 py-2 text-sm rounded-lg border font-medium flex items-center justify-center gap-2 transition-all shadow-none",
+                    testingId === contact.id 
+                      ? "border-slate-500/20 bg-slate-500/10 text-slate-400 cursor-not-allowed" 
+                      : "border-primary-500/20 bg-primary-500/10 text-primary-400 hover:bg-primary-500/20"
+                  )}
                 >
-                  <Bell size={16} /> Test
+                  <Bell size={16} className={testingId === contact.id ? "animate-pulse" : ""} /> 
+                  {testingId === contact.id ? "Connecting..." : "Test"}
                 </motion.button>
                 
                 {contact.status === ContactStatus.ESCALATED && (

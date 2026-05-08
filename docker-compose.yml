@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  intouch-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: intouch-app
+    restart: unless-stopped
+    # Chromium needs shared memory for WhatsApp Web JS injection
+    shm_size: '256m'
+    ports:
+      - "3000:3000"
+    volumes:
+      # Map local data directory to persist WhatsApp sessions and the SQLite database
+      - ./data:/app/data
+      # Map the local .env file directly into the container
+      - ./.env:/app/.env
+    # Load environment variables from the .env file so Node can access them natively
+    env_file:
+      - .env
+    environment:
+      # Override the DATABASE_URL to point directly to the mounted data volume
+      - DATABASE_URL=file:/app/data/db.sqlite
+      # Ensure Prisma uses the correct binary target for Debian
+      - PRISMA_CLIENT_ENGINE_TYPE=binary
+
